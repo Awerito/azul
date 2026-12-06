@@ -289,9 +289,20 @@ button:active {
     width: auto;
     padding-bottom: 1vmin;
   }
+  #panel img {
+    display: none;
+  }
+  #panel .buttons {
+    order: 1;
+  }
   #panel .scores {
     flex-direction: row;
     flex-grow: 1;
+  }
+  #total-score {
+    flex-grow: 1;
+    font-size: 16vmin;
+    font-weight: bold;
   }
 }
 @media (orientation: landscape) {
