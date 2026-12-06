@@ -1,46 +1,57 @@
-"use strict";
+import { colorAt, scorePlacements } from "./scoring.js";
 
 if (navigator.serviceWorker) {
   // Register service worker so app can be installed as a PWA
-  navigator.serviceWorker.register('service-worker.js', {scope: './'});
+  navigator.serviceWorker.register("service-worker.js", { scope: "./" });
 }
 
-const board = document.getElementById('board');
+const board = document.getElementById("board");
 
-const tilesScoreEl      = document.getElementById('tiles-score');
-const horizontalBonusEl = document.getElementById('horizontal-bonus');
-const verticalBonusEl   = document.getElementById('vertical-bonus');
-const allColorsBonusEl  = document.getElementById('all-colors-bonus');
-const totalScoreEl      = document.getElementById('total-score');
+const tilesScoreEl = document.getElementById("tiles-score");
+const horizontalBonusEl = document.getElementById("horizontal-bonus");
+const verticalBonusEl = document.getElementById("vertical-bonus");
+const allColorsBonusEl = document.getElementById("all-colors-bonus");
+const totalScoreEl = document.getElementById("total-score");
+const roundLabelEl = document.getElementById("round-label");
+const roundScoreEl = document.getElementById("round-score");
+const lastMoveEl = document.getElementById("last-move");
+const roundHistoryEl = document.getElementById("round-history");
 
-const tilesScoreBox           = document.querySelector('.tiles-score-box');
-const verticalBonusScoreBox   = document.querySelector('.vertical-bonus-score-box');
-const horizontalBonusScoreBox = document.querySelector('.horizontal-bonus-score-box');
-const allColorsBonusScoreBox  = document.querySelector('.all-colors-bonus-score-box');
+const tilesScoreBox = document.querySelector(".tiles-score-box");
+const verticalBonusScoreBox = document.querySelector(
+  ".vertical-bonus-score-box",
+);
+const horizontalBonusScoreBox = document.querySelector(
+  ".horizontal-bonus-score-box",
+);
+const allColorsBonusScoreBox = document.querySelector(
+  ".all-colors-bonus-score-box",
+);
 
-let tilesScore = 0;
-let horizontalBonus = 0;
-let verticalBonus = 0;
-let allColorsBonus = 0;
+// placements: tiles in placement order
+// roundStarts: index into placements where each round begins, last entry is the current round
+let state = { placements: [], roundStarts: [0] };
 
 // Create squares
-const colors = ['blue', 'orange-red', 'red', 'black-blue', 'white-blue'];
-let squaresHtml = '';
-for (let y=0; y< 5; y++) {
-  for (let x=0; x< 5; x++) {
-    squaresHtml += `<span class="square" data-x="${x}" data-y="${y}" data-color="${colors[(x+(y*4)) % colors.length]}">1</span>`;
+let squaresHtml = "";
+for (let y = 0; y < 5; y++) {
+  for (let x = 0; x < 5; x++) {
+    squaresHtml += `<span class="square" data-x="${x}" data-y="${y}" data-color="${colorAt(x, y)}"></span>`;
   }
 }
 board.innerHTML = squaresHtml;
 const squares = [...board.children];
-let filledSquares = [];
+
+function squareAt({ x, y }) {
+  return squares[y * 5 + x];
+}
 
 // Setup audio
 const clicks = [
-  new Audio('click.wav'),
-  new Audio('click.wav'),
-  new Audio('click.wav'),
-  new Audio('click.wav'),
+  new Audio("click.wav"),
+  new Audio("click.wav"),
+  new Audio("click.wav"),
+  new Audio("click.wav"),
 ];
 function playClick() {
   const sound = clicks.pop();
@@ -48,163 +59,166 @@ function playClick() {
   clicks.unshift(sound);
 }
 
-function calculateSquareValues() {
-  for (const square of [...board.querySelectorAll('.square:not(.filled)')]) {
-    let tileValue = 0;
-
-    let adjacentX = 0;
-    let adjacentY = 0;
-
-    for (let s = square; s = getAdjacentFilledSquare(s, 'right');) { tileValue++; adjacentX++; }
-    for (let s = square; s = getAdjacentFilledSquare(s, 'left');)  { tileValue++; adjacentX++; }
-    for (let s = square; s = getAdjacentFilledSquare(s, 'down');)  { tileValue++; adjacentY++; }
-    for (let s = square; s = getAdjacentFilledSquare(s, 'up');)    { tileValue++; adjacentY++; }
-
-    if (adjacentX > 0) tileValue++;
-    if (adjacentY > 0) tileValue++;
-    if ((adjacentX + adjacentY) === 0) tileValue = 1;
-
-    square.tileValue = tileValue;
-
-    square.horizontalBonus = (adjacentX === 4) ? 2 : 0;
-    square.verticalBonus   = (adjacentY === 4) ? 7 : 0;
-
-    const filledSameColor = [...board.querySelectorAll(`.square.filled[data-color="${square.dataset.color}"]`)];
-    square.allColorsBonus = (filledSameColor.length === 4) ? 10 : 0;
-
-    square.totalValue = square.tileValue + square.horizontalBonus + square.verticalBonus + square.allColorsBonus;
-    square.textContent = square.totalValue;
-  }
-}
-calculateSquareValues();
-
-function getAdjacentFilledSquare(square, direction) {
-  let x = parseInt(square.dataset.x);
-  let y = parseInt(square.dataset.y);
-  if (direction === 'right') x++;
-  if (direction === 'left')  x--;
-  if (direction === 'down')  y++;
-  if (direction === 'up')    y--;
-  return board.querySelector(`.square.filled[data-x="${x}"][data-y="${y}"]`);
-}
-
-board.onpointerdown = event => {
-  event.preventDefault();
-
-  if (event.button && event.button > 0) {
-    return;
-  }
-  if (board.onpointermove) {
-    return;
-  }
-
-  const square = event.target.closest('.square');
-  if (!square) {
-    return;
-  }
-
-  const pointerId = event.pointerId;
-  board.setPointerCapture(pointerId);
-
-  toggleSquare(square);
-
-  const isFilling = square.classList.contains('filled');
-
-  board.onpointermove = event => {
-    if (event.pointerId !== pointerId) {
-      return;
-    }
-    const element = document.elementFromPoint(event.clientX, event.clientY);
-    if (element && element.classList.contains('square') && (element.classList.contains('filled') !== isFilling)) {
-      toggleSquare(element);
-    }
-  }
-
-  board.onpointerup = board.onpointercancel = event => {
-    if (event.pointerId !== pointerId) {
-      return;
-    }
-    board.releasePointerCapture(pointerId);
-    board.onpointermove = null;
-    board.onpointerup = null;
-    board.onpointercancel = null;
-  }
-}
-
 function flashScoreBox(scoreBox) {
-  scoreBox.classList.remove('flash');
+  scoreBox.classList.remove("flash");
   setTimeout(() => {
-    scoreBox.classList.add('flash');
-    setTimeout(() => scoreBox.classList.remove('flash'), 500);
+    scoreBox.classList.add("flash");
+    setTimeout(() => scoreBox.classList.remove("flash"), 500);
   }, 100);
 }
 
-function toggleSquare(square) {
-  if (!square.classList.contains('filled')) {
-    square.classList.add('filled', 'active');
-    if (filledSquares.length > 0) {
-      filledSquares[filledSquares.length-1].classList.remove('active');
-    }
-    filledSquares.push(square);
-    tilesScore += square.tileValue;
-    verticalBonus   += square.verticalBonus;
-    horizontalBonus += square.horizontalBonus;
-    allColorsBonus  += square.allColorsBonus;
-    if (square.tileValue       > 0) flashScoreBox(tilesScoreBox);
-    if (square.verticalBonus   > 0) flashScoreBox(verticalBonusScoreBox);
-    if (square.horizontalBonus > 0) flashScoreBox(horizontalBonusScoreBox);
-    if (square.allColorsBonus  > 0) flashScoreBox(allColorsBonusScoreBox);
-    playClick();
-  } else if (square === filledSquares[filledSquares.length-1]) {
-    const activeSquare = filledSquares.pop();
-    activeSquare.classList.remove('filled', 'active');
-    tilesScore      -= square.tileValue;
-    verticalBonus   -= square.verticalBonus;
-    horizontalBonus -= square.horizontalBonus;
-    allColorsBonus  -= square.allColorsBonus;
-    if (filledSquares.length > 0) {
-      filledSquares[filledSquares.length-1].classList.add('active');
-    }
-    playClick();
-  }
-  calculateSquareValues();
-  updateScores();
+function sum(values) {
+  return values.reduce((total, value) => total + value, 0);
 }
 
-function updateScores() {
-  const bonusDisplayText = score => (score > 0) ? `+${score}` : '0';
+function describeMove(move) {
+  const lines = [];
+  if (move.row && move.column) {
+    lines.push(
+      `+${move.points}  row of ${move.row} + column of ${move.column}`,
+    );
+  } else if (move.row) {
+    lines.push(`+${move.points}  row of ${move.row}`);
+  } else if (move.column) {
+    lines.push(`+${move.points}  column of ${move.column}`);
+  } else {
+    lines.push("+1  no neighbors");
+  }
+  if (move.horizontalBonus)
+    lines.push(`+${move.horizontalBonus}  full row bonus`);
+  if (move.verticalBonus)
+    lines.push(`+${move.verticalBonus}  full column bonus`);
+  if (move.colorBonus)
+    lines.push(`+${move.colorBonus}  all 5 of a color bonus`);
+  return lines.join("\n");
+}
+
+function render() {
+  const { placements, roundStarts } = state;
+  const moves = scorePlacements(placements);
+  const currentStart = roundStarts[roundStarts.length - 1];
+  const lastMove = moves[moves.length - 1];
+
+  for (const square of squares) {
+    square.classList.remove("filled", "active", "connected");
+    square.textContent = "";
+  }
+  for (const placement of placements) {
+    squareAt(placement).classList.add("filled");
+  }
+  if (lastMove) {
+    const lastSquare = squareAt(placements[placements.length - 1]);
+    lastSquare.classList.add("active");
+    lastSquare.textContent = lastMove.points;
+    for (const cell of lastMove.connected) {
+      squareAt(cell).classList.add("connected");
+    }
+  }
+
+  const roundPoints = (start, end) =>
+    sum(moves.slice(start, end).map((m) => m.points));
+  roundLabelEl.textContent = `round ${roundStarts.length}`;
+  roundScoreEl.textContent = `+${roundPoints(currentStart)}`;
+  lastMoveEl.textContent =
+    moves.length > currentStart ? describeMove(lastMove) : "";
+  roundHistoryEl.textContent = roundStarts
+    .slice(0, -1)
+    .map((start, i) => `R${i + 1} +${roundPoints(start, roundStarts[i + 1])}`)
+    .join(" · ");
+
+  const tilesScore = sum(moves.map((m) => m.points));
+  const horizontalBonus = sum(moves.map((m) => m.horizontalBonus));
+  const verticalBonus = sum(moves.map((m) => m.verticalBonus));
+  const allColorsBonus = sum(moves.map((m) => m.colorBonus));
+  const bonusDisplayText = (score) => (score > 0 ? `+${score}` : "0");
   tilesScoreEl.textContent = tilesScore;
   horizontalBonusEl.textContent = bonusDisplayText(horizontalBonus);
   verticalBonusEl.textContent = bonusDisplayText(verticalBonus);
   allColorsBonusEl.textContent = bonusDisplayText(allColorsBonus);
-  totalScoreEl.textContent = tilesScore + horizontalBonus + verticalBonus + allColorsBonus;
+  totalScoreEl.textContent =
+    tilesScore + horizontalBonus + verticalBonus + allColorsBonus;
+}
+
+function place(placement) {
+  state.placements.push(placement);
+  const moves = scorePlacements(state.placements);
+  const move = moves[moves.length - 1];
+  flashScoreBox(tilesScoreBox);
+  if (move.verticalBonus > 0) flashScoreBox(verticalBonusScoreBox);
+  if (move.horizontalBonus > 0) flashScoreBox(horizontalBonusScoreBox);
+  if (move.colorBonus > 0) flashScoreBox(allColorsBonusScoreBox);
+  playClick();
+  render();
+}
+
+function removeLastPlacement() {
+  state.placements.pop();
+  // Removing a previous round's last tile reopens that round
+  if (
+    state.roundStarts[state.roundStarts.length - 1] > state.placements.length
+  ) {
+    state.roundStarts.pop();
+  }
+  playClick();
+  render();
 }
 
 function undo() {
-  if (filledSquares.length > 0) {
-    const activeSquare = filledSquares[filledSquares.length-1];
-    toggleSquare(activeSquare);
+  const { placements, roundStarts } = state;
+  const currentRoundEmpty =
+    roundStarts[roundStarts.length - 1] === placements.length;
+  if (currentRoundEmpty && roundStarts.length > 1) {
+    roundStarts.pop();
+    playClick();
+    render();
+  } else if (placements.length > 0) {
+    removeLastPlacement();
   }
 }
-document.getElementById('undo-button').onpointerdown = undo;
+
+function nextRound() {
+  const { placements, roundStarts } = state;
+  if (placements.length > roundStarts[roundStarts.length - 1]) {
+    roundStarts.push(placements.length);
+    playClick();
+    render();
+  }
+}
 
 function clear() {
-  for (const square of squares) {
-    square.classList.remove('filled', 'active');
-    square.textContent = '1';
-  }
-  filledSquares = [];
-  tilesScore = 0;
-  horizontalBonus = 0;
-  verticalBonus = 0;
-  allColorsBonus = 0;
-  updateScores();
+  state = { placements: [], roundStarts: [0] };
   playClick();
+  render();
 }
-document.getElementById('clear-button').onpointerdown = clear;
 
-window.addEventListener('keypress', event => {
-  if (event.ctrlKey && event.key === 'z') {
+board.onpointerdown = (event) => {
+  event.preventDefault();
+  if (event.button && event.button > 0) {
+    return;
+  }
+  const square = event.target.closest(".square");
+  if (!square) {
+    return;
+  }
+  const placement = {
+    x: Number(square.dataset.x),
+    y: Number(square.dataset.y),
+  };
+  if (!square.classList.contains("filled")) {
+    place(placement);
+  } else if (square.classList.contains("active")) {
+    removeLastPlacement();
+  }
+};
+
+document.getElementById("undo-button").onpointerdown = undo;
+document.getElementById("next-round-button").onpointerdown = nextRound;
+document.getElementById("clear-button").onpointerdown = clear;
+
+window.addEventListener("keypress", (event) => {
+  if (event.ctrlKey && event.key === "z") {
     undo();
   }
 });
+
+render();

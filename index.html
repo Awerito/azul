@@ -1,33 +1,52 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
   <head>
-    <meta charset="utf-8"/>
+    <meta charset="utf-8" />
 
     <title>Azul Point Calculator</title>
 
-    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no"/>
-    <meta name="theme-color" content="#000">
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#000" />
 
-    <link rel="shortcut icon" href="images/favicon_64x64.png" type="image/png">
+    <link
+      rel="shortcut icon"
+      href="images/favicon_64x64.png"
+      type="image/png"
+    />
 
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="tiles.css">
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="tiles.css" />
 
-    <link href="https://fonts.googleapis.com/css?family=Merriweather&display=swap" rel="stylesheet">
+    <link
+      href="https://fonts.googleapis.com/css?family=Merriweather&display=swap"
+      rel="stylesheet"
+    />
 
-    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="manifest" href="manifest.webmanifest" />
   </head>
 
   <body>
     <div id="board"></div>
 
     <div id="panel">
-      <img src="images/azul_logo.svg">
+      <img src="images/azul_logo.svg" />
 
       <div class="buttons">
         <button id="undo-button">undo</button>
+        <button id="next-round-button">next round</button>
         <button id="clear-button">clear</button>
+      </div>
+
+      <div id="round">
+        <div class="round-header">
+          <span id="round-label">round 1</span>
+          <span id="round-score">+0</span>
+        </div>
+        <div id="last-move"></div>
+        <div id="round-history"></div>
       </div>
 
       <div class="scores">
@@ -49,14 +68,10 @@
           </div>
         </div>
 
-        <div id="total-score">
-          0
-        </div>
+        <div id="total-score">0</div>
       </div>
     </div>
-
   </body>
 
-  <script src="main.js"></script>
-
+  <script type="module" src="main.js"></script>
 </html>
