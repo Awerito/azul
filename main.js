@@ -30,7 +30,10 @@ const allColorsBonusScoreBox = document.querySelector(
 
 // placements: tiles in placement order
 // roundStarts: index into placements where each round begins, last entry is the current round
-let state = { placements: [], roundStarts: [0] };
+let state = JSON.parse(localStorage.getItem("azul-state")) ?? {
+  placements: [],
+  roundStarts: [0],
+};
 
 // Create squares
 let squaresHtml = "";
@@ -94,6 +97,7 @@ function describeMove(move) {
 }
 
 function render() {
+  localStorage.setItem("azul-state", JSON.stringify(state));
   const { placements, roundStarts } = state;
   const moves = scorePlacements(placements);
   const currentStart = roundStarts[roundStarts.length - 1];
