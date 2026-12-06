@@ -9,6 +9,17 @@ html {
   overflow: hidden;
   user-select: none;
   touch-action: manipulation;
+  /* Type scale: labels and buttons, score numbers, total */
+  --text: 3vmin;
+  --number: 4.5vmin;
+  --total: 10vmin;
+}
+@media (orientation: portrait) {
+  html {
+    --text: 3.5vmin;
+    --number: 5.5vmin;
+    --total: 13vmin;
+  }
 }
 
 body {
@@ -40,7 +51,7 @@ body {
 }
 @media (orientation: landscape) {
   #board {
-    --size: min(96vh, 100vw - 45vh);
+    --size: min(96vh, 100vw - 59vh);
   }
 }
 @media (orientation: portrait) {
@@ -114,20 +125,13 @@ body {
   z-index: -1;
 }
 
-img[src="images/azul_logo.svg"] {
-  background-color: white;
-  box-shadow: inset 0 0 6vmin #000000ad;
-  border-radius: 1vmin;
-  flex-grow: 1;
-}
-
 #panel {
   flex-grow: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background-color: #444;
-  width: 40vmin;
+  width: 54vmin;
   align-self: stretch;
 }
 #panel .buttons {
@@ -141,14 +145,14 @@ img[src="images/azul_logo.svg"] {
   gap: 1vmin;
 }
 #panel .buttons button {
-  height: 7vmin;
+  height: 9vmin;
   flex-grow: 1;
 }
 
 #round {
   color: #fdf1e6;
   padding: 1vmin;
-  font-size: 2.6vmin;
+  font-size: var(--text);
 }
 #round .round-header {
   display: flex;
@@ -156,7 +160,7 @@ img[src="images/azul_logo.svg"] {
   align-items: baseline;
 }
 #round-score {
-  font-size: 5vmin;
+  font-size: var(--number);
   font-weight: bold;
 }
 #last-move {
@@ -165,6 +169,30 @@ img[src="images/azul_logo.svg"] {
 }
 #round-history {
   color: #aaa;
+}
+#floor {
+  display: flex;
+  gap: 1vmin;
+  padding: 0 1vmin 1vmin;
+}
+.floor-slot {
+  flex: 1;
+  min-width: 0;
+  height: 9vmin;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 0.3vmin solid #fdf1e6;
+  border-radius: 1vmin;
+  color: #fdf1e6;
+  font-size: var(--number);
+  font-weight: bold;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+.floor-slot.filled {
+  background-color: #b3261e;
 }
 #panel .bonuses {
   display: flex;
@@ -192,7 +220,7 @@ button {
     inset -0.7vmin -0.7vmin 0.7vmin rgba(0, 0, 0, 0.23),
     inset 0.7vmin 0.7vmin 0.7vmin rgba(255, 255, 255, 0.55);
   text-shadow: rgb(0, 0, 0) 0.14vmin 0.14vmin 0.14vmin;
-  font-size: 3vmin;
+  font-size: var(--text);
   color: #797979;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -260,7 +288,8 @@ button:active {
   background-color: #444;
   box-shadow: none;
   color: white;
-  font-size: 5vmin;
+  font-size: var(--total);
+  font-weight: bold;
   user-select: text;
   flex-grow: 0;
   flex-shrink: 0;
@@ -280,7 +309,7 @@ button:active {
   border-bottom-left-radius: 0.8vmin;
   color: white;
   background-color: #444;
-  font-size: 3.4vmin;
+  font-size: var(--number);
   font-weight: bold;
   user-select: text;
 }
@@ -288,9 +317,6 @@ button:active {
   #panel {
     width: auto;
     padding-bottom: 1vmin;
-  }
-  #panel img {
-    display: none;
   }
   #panel .buttons {
     order: 1;
@@ -301,18 +327,11 @@ button:active {
   }
   #total-score {
     flex-grow: 1;
-    font-size: 16vmin;
-    font-weight: bold;
   }
 }
 @media (orientation: landscape) {
   #panel {
     padding-left: 1vmin;
-  }
-}
-@media (max-width: 500px) {
-  #panel .value {
-    font-size: 5.5vmin;
   }
 }
 @media (max-aspect-ratio: 1/3) {

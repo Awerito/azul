@@ -37,6 +37,23 @@ export function scorePlacement(previous, { x, y }) {
   };
 }
 
+// Points lost by each floor line slot, left to right
+export const FLOOR_PENALTIES = [1, 1, 2, 2, 2, 3, 3];
+
+// Points lost for `tiles` tiles on the floor line
+export function floorPenalty(tiles) {
+  return FLOOR_PENALTIES.slice(0, tiles).reduce((total, p) => total + p, 0);
+}
+
+// Score after the last round: each round adds its points and subtracts its
+// floor penalty, and the score never drops below 0
+export function runningScore(roundPoints, floors) {
+  return roundPoints.reduce(
+    (score, points, i) => Math.max(0, score + points - floorPenalty(floors[i])),
+    0,
+  );
+}
+
 // Score of every placement, each against the wall as it was when it was placed
 export function scorePlacements(placements) {
   return placements.map((p, i) => scorePlacement(placements.slice(0, i), p));

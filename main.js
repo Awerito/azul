@@ -1,4 +1,10 @@
-import { colorAt, scorePlacements } from "./scoring.js";
+import {
+  FLOOR_PENALTIES,
+  colorAt,
+  floorPenalty,
+  runningScore,
+  scorePlacements,
+} from "./scoring.js";
 
 if (navigator.serviceWorker) {
   // Register service worker so app can be installed as a PWA
@@ -6,6 +12,7 @@ if (navigator.serviceWorker) {
 }
 
 const board = document.getElementById("board");
+const floor = document.getElementById("floor");
 
 const tilesScoreEl = document.getElementById("tiles-score");
 const horizontalBonusEl = document.getElementById("horizontal-bonus");
@@ -30,10 +37,14 @@ const allColorsBonusScoreBox = document.querySelector(
 
 // placements: tiles in placement order
 // roundStarts: index into placements where each round begins, last entry is the current round
+// floors: tiles on the floor line in each round, parallel to roundStarts
 let state = JSON.parse(localStorage.getItem("azul-state")) ?? {
   placements: [],
   roundStarts: [0],
+  floors: [0],
 };
+// A game saved without floors has no penalties
+state.floors ??= state.roundStarts.map(() => 0);
 
 // Create squares
 let squaresHtml = "";
@@ -44,6 +55,13 @@ for (let y = 0; y < 5; y++) {
 }
 board.innerHTML = squaresHtml;
 const squares = [...board.children];
+
+// Create floor line slots, data-tiles is the tile count that fills up to that slot
+floor.innerHTML = FLOOR_PENALTIES.map(
+  (penalty, i) =>
+    `<span class="floor-slot" data-tiles="${i + 1}">−${penalty}</span>`,
+).join("");
+const floorSlots = [...floor.children];
 
 function squareAt({ x, y }) {
   return squares[y * 5 + x];
@@ -98,10 +116,15 @@ function describeMove(move) {
 
 function render() {
   localStorage.setItem("azul-state", JSON.stringify(state));
-  const { placements, roundStarts } = state;
+  const { placements, roundStarts, floors } = state;
   const moves = scorePlacements(placements);
-  const currentStart = roundStarts[roundStarts.length - 1];
+  const currentRound = roundStarts.length - 1;
+  const currentStart = roundStarts[currentRound];
   const lastMove = moves[moves.length - 1];
+
+  floorSlots.forEach((slot, i) =>
+    slot.classList.toggle("filled", i < floors[currentRound]),
+  );
 
   for (const square of squares) {
     square.classList.remove("filled", "active", "connected");
@@ -119,15 +142,19 @@ function render() {
     }
   }
 
-  const roundPoints = (start, end) =>
-    sum(moves.slice(start, end).map((m) => m.points));
+  const pointsPerRound = roundStarts.map((start, i) =>
+    sum(moves.slice(start, roundStarts[i + 1]).map((m) => m.points)),
+  );
+  const roundText = (i) =>
+    `+${pointsPerRound[i]}` +
+    (floors[i] > 0 ? ` −${floorPenalty(floors[i])}` : "");
   roundLabelEl.textContent = `round ${roundStarts.length}`;
-  roundScoreEl.textContent = `+${roundPoints(currentStart)}`;
+  roundScoreEl.textContent = roundText(currentRound);
   lastMoveEl.textContent =
     moves.length > currentStart ? describeMove(lastMove) : "";
   roundHistoryEl.textContent = roundStarts
     .slice(0, -1)
-    .map((start, i) => `R${i + 1} +${roundPoints(start, roundStarts[i + 1])}`)
+    .map((_, i) => `R${i + 1} ${roundText(i)}`)
     .join(" · ");
 
   const tilesScore = sum(moves.map((m) => m.points));
@@ -140,7 +167,10 @@ function render() {
   verticalBonusEl.textContent = bonusDisplayText(verticalBonus);
   allColorsBonusEl.textContent = bonusDisplayText(allColorsBonus);
   totalScoreEl.textContent =
-    tilesScore + horizontalBonus + verticalBonus + allColorsBonus;
+    runningScore(pointsPerRound, floors) +
+    horizontalBonus +
+    verticalBonus +
+    allColorsBonus;
 }
 
 function place(placement) {
@@ -157,22 +187,25 @@ function place(placement) {
 
 function removeLastPlacement() {
   state.placements.pop();
-  // Removing a previous round's last tile reopens that round
-  if (
+  // Removing a previous round's last tile reopens that round, dropping every
+  // round after it (rounds with only floor tiles share the same start)
+  while (
     state.roundStarts[state.roundStarts.length - 1] > state.placements.length
   ) {
     state.roundStarts.pop();
+    state.floors.pop();
   }
   playClick();
   render();
 }
 
 function undo() {
-  const { placements, roundStarts } = state;
+  const { placements, roundStarts, floors } = state;
   const currentRoundEmpty =
     roundStarts[roundStarts.length - 1] === placements.length;
   if (currentRoundEmpty && roundStarts.length > 1) {
     roundStarts.pop();
+    floors.pop();
     playClick();
     render();
   } else if (placements.length > 0) {
@@ -181,19 +214,38 @@ function undo() {
 }
 
 function nextRound() {
-  const { placements, roundStarts } = state;
-  if (placements.length > roundStarts[roundStarts.length - 1]) {
+  const { placements, roundStarts, floors } = state;
+  // A round can end with wall tiles, floor tiles or both
+  if (
+    placements.length > roundStarts[roundStarts.length - 1] ||
+    floors[floors.length - 1] > 0
+  ) {
     roundStarts.push(placements.length);
+    floors.push(0);
     playClick();
     render();
   }
 }
 
 function clear() {
-  state = { placements: [], roundStarts: [0] };
+  state = { placements: [], roundStarts: [0], floors: [0] };
   playClick();
   render();
 }
+
+floor.onpointerdown = (event) => {
+  const slot = event.target.closest(".floor-slot");
+  if (!slot) {
+    return;
+  }
+  const tiles = Number(slot.dataset.tiles);
+  const currentRound = state.floors.length - 1;
+  // Tapping the last filled slot removes that tile
+  state.floors[currentRound] =
+    state.floors[currentRound] === tiles ? tiles - 1 : tiles;
+  playClick();
+  render();
+};
 
 board.onpointerdown = (event) => {
   event.preventDefault();
